@@ -57,7 +57,7 @@ a { color: var(--cyan); }
 
 .neon {
   margin: 0; padding: 22px 18px 20px; text-align: center;
-  font: 400 clamp(40px, 11.4vw, 118px)/1.02 var(--display);
+  font: 400 clamp(44px, 13vw, 118px)/1.02 var(--display);
   text-transform: uppercase; letter-spacing: .03em;
 }
 .small .neon { font-size: clamp(30px, 8.4vw, 64px); padding: 14px 14px 12px; }
@@ -372,3 +372,9 @@ body[data-view="room"] .menu-fab { display: none; }
 .show-form label { display: block; margin: 12px 0 4px; font-size: 14px; color: var(--muted); }
 .show-form input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--ink3); color: inherit; font: 500 16px var(--ui); }
 .show-form .btn { width: 100%; margin-top: 10px; }
+
+/* menu button: hidden until you tap the screen, only on home and waiting screens */
+.menu-fab { opacity: 0; pointer-events: none; transition: opacity .25s; }
+body.fab-on .menu-fab { opacity: 1; pointer-events: auto; }
+body[data-view="msg"] .menu-fab { display: none; }
+#btn-menu-room { display: none; }

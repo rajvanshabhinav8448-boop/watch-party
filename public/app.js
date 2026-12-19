@@ -774,6 +774,10 @@ function openAppMenu(e) {
 }
 $('#btn-menu').addEventListener('click', openAppMenu);
 $('#btn-menu-room').addEventListener('click', openAppMenu);
+let fabTimer;
+function flashFab() { document.body.classList.add('fab-on'); clearTimeout(fabTimer); fabTimer = setTimeout(() => document.body.classList.remove('fab-on'), 3500); }
+document.addEventListener('pointerdown', flashFab);
+flashFab();
 
 /* ============ "Now showing" poster ============ */
 let showInfo = null;
