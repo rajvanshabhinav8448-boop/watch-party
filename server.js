@@ -3,6 +3,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
@@ -18,6 +19,38 @@ const io = new Server(server, { maxHttpBufferSize: 64 * 1024, pingInterval: 8000
 app.disable('x-powered-by');
 app.get('/healthz', (_q, r) => r.type('text').send('ok'));
 app.get('/config', (_q, r) => r.json({ iceServers: iceServers() }));
+app.set('trust proxy', 1);
+
+/* ---- "Now showing": one movie, set by the owner with ADMIN_PIN ---- */
+const SHOW_FILE = path.join(__dirname, 'show.json');
+let show = null;
+try { show = JSON.parse(fs.readFileSync(SHOW_FILE, 'utf8')); } catch (_) { show = null; }
+const saveShow = () => { try { if (show) fs.writeFileSync(SHOW_FILE, JSON.stringify(show)); else fs.rmSync(SHOW_FILE, { force: true }); } catch (_) { /* disk is optional */ } };
+const pinTries = new Map();
+app.use('/api', express.json({ limit: '700kb' }));
+app.get('/api/show', (_q, r) => r.json({ show: show ? { title: show.title, at: show.at, poster: show.poster } : null }));
+app.post('/api/show', (q, r) => {
+  const pin = String(process.env.ADMIN_PIN || '');
+  if (!pin) return r.status(403).json({ error: 'The owner PIN is not set yet. Add ADMIN_PIN in Render.' });
+  const t = pinTries.get(q.ip) || { n: 0, at: Date.now() };
+  if (Date.now() - t.at > 600000) { t.n = 0; t.at = Date.now(); }
+  if (t.n >= 8) return r.status(429).json({ error: 'Too many wrong PINs. Try again in 10 minutes.' });
+  const b = q.body || {};
+  const given = Buffer.from(String(b.pin || '')), want = Buffer.from(pin);
+  if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) { t.n++; pinTries.set(q.ip, t); return r.status(401).json({ error: 'Wrong PIN.' }); }
+  if (b.clear) { show = null; saveShow(); return r.json({ ok: true }); }
+  const title = String(b.title || '').trim().slice(0, 60), at = Number(b.at);
+  if (!title || !Number.isFinite(at)) return r.status(400).json({ error: 'Add a movie name and a time.' });
+  let poster = show ? show.poster : '';
+  if (typeof b.poster === 'string' && b.poster) {
+    if (!/^data:image\/(jpeg|png|webp);base64,/.test(b.poster) || b.poster.length > 600000) return r.status(400).json({ error: 'That picture is too big or not a picture.' });
+    poster = b.poster;
+  }
+  show = { title, at, poster };
+  saveShow();
+  r.json({ ok: true });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/r/:code', (_q, r) => r.sendFile(path.join(__dirname, 'public', 'index.html')));
 
