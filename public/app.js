@@ -60,6 +60,7 @@ buildSigns();
 function show(view) {
   ['home', 'wait', 'msg', 'room'].forEach((v) => $('#view-' + v).classList.toggle('hidden', v !== view));
   document.body.dataset.view = view;
+  requestAnimationFrame(fitSigns);
 }
 function showMessage(title, body, actionLabel = 'Back to start', href = '/') {
   $('#msg-title').textContent = title;
@@ -778,6 +779,22 @@ let fabTimer;
 function flashFab() { document.body.classList.add('fab-on'); clearTimeout(fabTimer); fabTimer = setTimeout(() => document.body.classList.remove('fab-on'), 3500); }
 document.addEventListener('pointerdown', flashFab);
 flashFab();
+
+// keep the big sign inside its frame on every phone: shrink only if a line is wider than the frame
+function fitSigns() {
+  document.querySelectorAll('.neon').forEach((n) => {
+    n.style.fontSize = '';
+    const cs = getComputedStyle(n);
+    const avail = n.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!(avail > 0)) return;
+    let need = 0;
+    n.querySelectorAll('.line').forEach((l) => { l.style.display = 'inline-block'; need = Math.max(need, l.offsetWidth); l.style.display = ''; });
+    if (need > avail) n.style.fontSize = (parseFloat(cs.fontSize) * avail / need * 0.96) + 'px';
+  });
+}
+window.addEventListener('resize', fitSigns);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSigns);
+fitSigns();
 
 /* ============ "Now showing" poster ============ */
 let showInfo = null;
