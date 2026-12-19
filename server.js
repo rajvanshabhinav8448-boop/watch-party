@@ -286,6 +286,14 @@ io.on('connection', (socket) => {
     sendPending(room);
   });
 
+  socket.on('host:end', () => {
+    const { room } = hostCtx();
+    if (!room) return;
+    room.members.forEach((m) => clearTimeout(m.dropTimer));
+    all(room, 'room:ended', {});
+    closeRoom(room);
+  });
+
   socket.on('host:stopShare', () => {
     const { room } = hostCtx();
     if (!room || !room.sharer) return;
