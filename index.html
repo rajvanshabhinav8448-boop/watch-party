@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140B2B">
+<title>Assi tussi, mera naam Jassi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-view="home">
+
+<template id="tpl-sign">
+  <div class="sign-board">
+    <div class="bulbs" aria-hidden="true"></div>
+    <h1 class="neon"><span class="line pink">Assi tussi,</span><span class="line gold">mera naam Jassi</span></h1>
+    <div class="bulbs" aria-hidden="true"></div>
+  </div>
+</template>
+
+<!-- HOME -->
+<main id="view-home" class="view home">
+  <div class="sign" data-sign></div>
+  <p class="tagline">Ek screen, chaar yaar, poori filmi mehfil.</p>
+
+  <form id="entry" class="card" autocomplete="off" novalidate>
+    <p id="invite-note" class="invite hidden">You're joining room <strong id="invite-code"></strong>. <a href="/">Start your own instead</a></p>
+    <div>
+      <label for="name">Your name</label>
+      <input id="name" type="text" maxlength="24" placeholder="Type your name" autocomplete="nickname" enterkeyhint="go">
+      <p id="form-error" class="error hidden" role="alert"></p>
+    </div>
+    <button type="button" id="btn-create" class="btn primary"><span data-icon="clapperboard"></span>Create a room</button>
+    <div id="join-block" class="join-block">
+      <div class="or"><span>or join with a code</span></div>
+      <div class="join-row">
+        <input id="code" type="text" maxlength="60" placeholder="Room code" autocapitalize="characters" spellcheck="false" aria-label="Room code" enterkeyhint="go">
+        <button type="button" id="btn-join" class="btn ghost">Join</button>
+      </div>
+    </div>
+    <button type="button" id="btn-join-invite" class="btn primary hidden">Ask to join</button>
+    <p class="fine">Up to 4 people per room. The host lets everyone in.</p>
+  </form>
+</main>
+
+<!-- WAITING -->
+<main id="view-wait" class="view home hidden">
+  <div class="sign small" data-sign></div>
+  <section class="card center">
+    <div class="pulse" aria-hidden="true"></div>
+    <h2>Waiting for the host</h2>
+    <p>The host has been asked to let you into room <strong id="wait-code"></strong>. Keep this tab open.</p>
+    <button type="button" id="btn-cancel" class="btn ghost">Cancel</button>
+  </section>
+</main>
+
+<!-- MESSAGE (denied / full / kicked / lost) -->
+<main id="view-msg" class="view home hidden">
+  <div class="sign small" data-sign></div>
+  <section class="card center">
+    <h2 id="msg-title"></h2>
+    <p id="msg-body"></p>
+    <a id="msg-action" class="btn primary" href="/">Back to start</a>
+  </section>
+</main>
+
+<!-- ROOM -->
+<main id="view-room" class="view room hidden">
+  <header class="topbar">
+    <div class="logo" aria-label="Assi tussi, mera naam Jassi"><span>Assi tussi,</span> <span>mera naam Jassi</span></div>
+    <div class="top-right">
+      <button type="button" id="btn-copy" class="chip" title="Copy invite link"><span data-icon="link"></span><span id="room-code" class="code"></span><span class="chip-sub">Copy link</span></button>
+      <span class="chip static" id="count">1 of 4</span>
+    </div>
+  </header>
+
+  <section class="stage" id="stage">
+    <video id="stage-video" playsinline autoplay></video>
+    <div class="stage-empty" id="stage-empty">
+      <div class="empty-inner">
+        <h2 id="empty-title">Nothing on the screen yet</h2>
+        <p id="empty-sub">Share your screen or play a video file. Everyone sees it live.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn primary" id="empty-share"><span data-icon="monitor-up"></span>Share screen</button>
+          <button type="button" class="btn ghost" id="empty-file"><span data-icon="clapperboard"></span>Play a video file</button>
+        </div>
+      </div>
+    </div>
+    <div class="stage-tag hidden" id="stage-tag"><i class="live-dot"></i><span id="stage-tag-text"></span><button type="button" id="btn-stop-theirs" class="tag-btn hidden">Stop</button></div>
+    <button type="button" id="tap-play" class="btn primary hidden">Tap to play</button>
+    <button type="button" id="btn-movie-stage" class="stage-fs" aria-label="Movie mode" title="Movie mode"><span data-icon="expand"></span></button>
+    <button type="button" id="btn-vq" class="stage-fs stage-q hidden" aria-label="Video quality" title="Video quality"><span id="vq-label">Auto</span></button>
+  </section>
+
+  <nav class="controls" id="controls" aria-label="Room controls">
+    <button type="button" class="cbtn" id="btn-mic" aria-label="Microphone"><span data-icon="mic-off"></span></button>
+    <button type="button" class="cbtn" id="btn-cam" aria-label="Camera"><span data-icon="video-off"></span></button>
+    <i class="sep desk" aria-hidden="true"></i>
+    <button type="button" class="cbtn desk" id="btn-share"><span data-icon="monitor-up"></span><span class="lbl">Share screen</span></button>
+    <button type="button" class="cbtn desk hidden" id="btn-file"><span data-icon="clapperboard"></span><span class="lbl">Play a file</span></button>
+    <button type="button" class="cbtn desk hidden" id="btn-quality" aria-label="Video quality"><span class="lbl" id="quality-label">720p</span><span data-icon="chevron-down"></span></button>
+    <i class="sep desk" aria-hidden="true"></i>
+    <button type="button" class="cbtn desk" id="btn-chat" aria-label="Chat"><span data-icon="message-square"></span><b class="badge hidden" id="chat-badge"></b></button>
+    <button type="button" class="cbtn" id="btn-movie" aria-label="Movie mode"><span data-icon="expand"></span></button>
+    <button type="button" class="cbtn mob" id="btn-more" aria-label="More"><span data-icon="ellipsis"></span></button>
+    <i class="sep" aria-hidden="true"></i>
+    <button type="button" class="cbtn leave" id="btn-leave" aria-label="Leave room"><span data-icon="log-out"></span><span class="lbl">Leave</span></button>
+  </nav>
+
+  <aside class="side" id="side">
+    <div class="tiles" id="tiles"></div>
+    <section class="chat" id="chat" aria-label="Chat">
+      <div class="chat-head">
+        <div class="ctabs" id="ctabs" role="tablist"></div>
+        <button type="button" id="btn-lock" class="lockbtn hidden"></button>
+      </div>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <form class="cin" id="cin" autocomplete="off">
+        <input id="cin-text" type="text" maxlength="500" placeholder="Message everyone" aria-label="Message">
+        <button type="submit" class="send" aria-label="Send"><span data-icon="send"></span></button>
+      </form>
+      <p class="locked-note hidden" id="locked-note">The host has closed public chat. You can still message people privately.</p>
+    </section>
+  </aside>
+
+  <div id="requests" class="requests" aria-live="assertive"></div>
+  <input type="file" id="file-input" accept="video/*,.mp4,.mkv,.webm,.mov" class="hidden">
+</main>
+
+<div id="menu" class="menu hidden" role="menu"></div>
+<div id="dialog" class="overlay hidden"><div class="dialog" role="dialog" aria-modal="true" id="dialog-box"></div></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/icons.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
