@@ -229,6 +229,8 @@ socket.on('signal', async ({ from, data }) => {
   const p = peers.get(from) || createPeer(from, false);
   const pc = p.pc;
   try {
+    if (data.quality !== undefined) { const q = Number(data.quality); p.wantQ = LADDER.includes(q) ? q : null; applyQuality(p); return; }
+    if (data.srcH) { S.srcH = Number(data.srcH) || 0; S.srcFrom = from; if (S.viewQ) socket.emit('signal', { to: from, data: { quality: S.viewQ } }); renderControls(); return; }
     if (data.description) {
       const d = data.description;
       const collision = d.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
@@ -321,7 +323,11 @@ async function toggleCam() {
 }
 
 /* ============ sharing: screen or a video file (one at a time) ============ */
-const BITRATE = { 480: 1000000, 720: 2500000, 1080: 5000000 };
+const BITRATE = { 144: 150000, 360: 600000, 480: 1000000, 720: 2500000, 1080: 5000000, 1440: 9000000, 2160: 16000000, 4320: 40000000 };
+const LADDER = [144, 360, 720, 1080, 1440, 2160, 4320];
+const qLabel = (h) => (h === 2160 ? '4K' : h === 4320 ? '8K' : h + 'p');
+// 144p, 360p and 720p are always offered; higher steps appear only if the video really is that sharp
+const qualityList = (srcH) => LADDER.filter((h) => h <= 720 || h <= (srcH || 0) + 8);
 function addScreenTracks(p) {
   p.screenSenders = L.screen.getTracks().map((t) => p.pc.addTrack(t, L.screen));
   setTimeout(() => applyQuality(p), 1500);
@@ -329,6 +335,7 @@ function addScreenTracks(p) {
 function removeScreenTracks(p) {
   p.screenSenders.forEach((s) => { try { p.pc.removeTrack(s); } catch (_) { /* ignore */ } });
   p.screenSenders = [];
+  p.sentSrc = null;
 }
 function sourceHeight() {
   if (L.screenKind === 'file') return $('#stage-video').videoHeight || 1080;
@@ -337,13 +344,16 @@ function sourceHeight() {
 }
 async function applyQuality(p) {
   if (!L.screen) return;
-  const scale = Math.max(1, sourceHeight() / S.quality);
+  const src = sourceHeight();
+  if (p.sentSrc !== src) { p.sentSrc = src; socket.emit('signal', { to: p.id, data: { srcH: src } }); }
+  const q = p.wantQ || S.quality;
+  const scale = Math.max(1, src / q);
   for (const s of p.screenSenders) {
     if (!s.track || s.track.kind !== 'video') continue;
     try {
       const prm = s.getParameters();
       if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
-      prm.encodings[0].maxBitrate = BITRATE[S.quality];
+      prm.encodings[0].maxBitrate = BITRATE[q] || 2500000;
       prm.encodings[0].scaleResolutionDownBy = scale;
       prm.degradationPreference = 'maintain-framerate';
       await s.setParameters(prm);
@@ -540,7 +550,10 @@ function renderControls() {
   setBtn('#btn-file', { cls: sharing && L.screenKind === 'file' ? 'live' : '', text: sharing && L.screenKind === 'file' ? 'Stop file' : 'Play a file', label: 'Play a video file for everyone', hidden: !isHost() || (sharing && L.screenKind === 'screen') });
   $('#btn-file').setAttribute('aria-disabled', other ? 'true' : 'false');
   $('#btn-quality').classList.toggle('hidden', !sharing);
-  $('#quality-label').textContent = S.quality + 'p';
+  $('#quality-label').textContent = qLabel(S.quality);
+  const viewing = !!S.sharer && S.sharer.id !== S.me;
+  $('#btn-vq').classList.toggle('hidden', !viewing);
+  $('#vq-label').textContent = S.viewQ ? qLabel(S.viewQ) : 'Auto';
   $('#btn-chat').classList.toggle('on', !document.body.classList.contains('chat-off'));
   $('#btn-movie').classList.toggle('live', document.body.classList.contains('movie'));
 }
@@ -708,13 +721,22 @@ $('#btn-more').addEventListener('click', (e) => {
   const items = [{ icon: 'link', label: 'Invite a friend', run: shareInvite }];
   if (canShareScreen()) items.push({ icon: 'monitor-up', label: L.screenKind === 'screen' ? 'Stop sharing' : 'Share screen', run: startScreen });
   if (isHost()) items.push({ icon: 'clapperboard', label: L.screenKind === 'file' ? 'Stop the file' : 'Play a video file', run: pickFile });
-  if (L.screen) [480, 720, 1080].forEach((h) => items.push({ icon: S.quality === h ? 'check' : 'settings-2', label: `Quality ${h}p`, run: () => setQuality(h) }));
+  if (L.screen) qualityList(sourceHeight()).forEach((h) => items.push({ icon: S.quality === h ? 'check' : 'settings-2', label: `Quality ${qLabel(h)}`, run: () => setQuality(h) }));
   if (isHost()) items.push({ icon: S.chatLocked ? 'lock-open' : 'lock', label: S.chatLocked ? 'Open public chat' : 'Close public chat', run: () => socket.emit('host:chatLock', { locked: !S.chatLocked }) });
   openMenu(e.currentTarget, items);
 });
 $('#btn-quality').addEventListener('click', (e) => {
   e.stopPropagation();
-  openMenu(e.currentTarget, [480, 720, 1080].map((h) => ({ icon: S.quality === h ? 'check' : 'settings-2', label: `${h}p${h === 1080 ? ' (needs fast upload)' : ''}`, run: () => setQuality(h) })), 'Video quality');
+  openMenu(e.currentTarget, qualityList(sourceHeight()).map((h) => ({ icon: S.quality === h ? 'check' : 'settings-2', label: `${qLabel(h)}${h >= 1080 ? ' (needs fast upload)' : ''}`, run: () => setQuality(h) })), 'Video quality');
+});
+// each viewer picks their own quality; the sharer's browser applies it for that viewer only
+$('#btn-vq').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const sh = S.sharer;
+  if (!sh) return;
+  const set = (h) => { S.viewQ = h; socket.emit('signal', { to: sh.id, data: { quality: h } }); renderControls(); };
+  const list = qualityList(S.srcFrom === sh.id ? S.srcH : 0);
+  openMenu(e.currentTarget, [{ icon: S.viewQ ? 'settings-2' : 'check', label: 'Auto', run: () => set(null) }, ...list.map((h) => ({ icon: S.viewQ === h ? 'check' : 'settings-2', label: qLabel(h), run: () => set(h) }))], 'Video quality');
 });
 
 /* ============ control wiring ============ */
@@ -743,10 +765,9 @@ $('#btn-movie').addEventListener('click', toggleMovie);
 $('#btn-movie-stage').addEventListener('click', (e) => { e.stopPropagation(); toggleMovie(); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('movie')) setMovie(false); });
 $('#stage').addEventListener('click', () => {
-  if (!document.body.classList.contains('movie')) return;
   document.body.classList.add('show-ui');
   clearTimeout(uiTimer);
-  uiTimer = setTimeout(() => document.body.classList.remove('show-ui'), 3000);
+  uiTimer = setTimeout(() => document.body.classList.remove('show-ui'), 3500);
 });
 
 /* the page never scrolls sideways, but keep tile audio alive if a tab is backgrounded */

@@ -167,9 +167,11 @@ strong { font-weight: 700; }
 #tap-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .stage-fs {
   position: absolute; right: 12px; top: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
-  background: rgba(10, 5, 24, .78); display: grid; place-items: center; opacity: 0; transition: opacity .15s;
+  background: rgba(10, 5, 24, .78); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .15s;
 }
-.stage:hover .stage-fs, .stage-fs:focus-visible, body.movie.show-ui .stage-fs { opacity: 1; }
+.stage-fs:focus-visible, body.show-ui .stage-fs { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .stage:hover .stage-fs { opacity: 1; pointer-events: auto; } }
+.stage .stage-q { right: 60px; width: auto; padding: 0 14px; border-radius: 999px; font: 600 14px var(--ui); color: var(--cream); }
 
 /* ---------- controls ---------- */
 .controls {
@@ -285,6 +287,7 @@ body.movie .topbar, body.movie .controls, body.movie .requests { display: none; 
 body.movie .stage { position: fixed; inset: 0; z-index: 50; border: 0; border-radius: 0; box-shadow: none; background: #000; }
 body.movie .side { position: fixed; left: -3000px; top: 0; width: 320px; }
 body.movie .stage-tag { display: none; }
+body.movie .stage { width: 100vw; height: 100vh; height: 100dvh; max-width: none; aspect-ratio: auto; }
 
 /* ---------- phones ---------- */
 @media (max-width: 899px) {
@@ -308,7 +311,8 @@ body.movie .stage-tag { display: none; }
   .empty-inner h2 { font-size: 18px; }
   .empty-inner p { font-size: 14px; margin: 0; }
   .empty-actions { display: none; }
-  .stage-fs { opacity: 1; width: 36px; height: 36px; }
+  .stage-fs { width: 36px; height: 36px; }
+  .stage .stage-q { right: 56px; height: 36px; }
   .requests { top: 58px; }
   .toasts { bottom: 100px; }
   body.chat-off .chat { display: flex; }
