@@ -24,7 +24,7 @@ const call = (ev, data) => new Promise((res) => {
 /* ============ state ============ */
 const S = {
   me: null, token: null, code: null, hostId: null, members: new Map(), chatLocked: false, sharer: null,
-  pending: [], iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], quality: 720,
+  pending: [], iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], quality: 1080,
 };
 const L = { cam: null, micTrack: null, camTrack: null, screen: null, screenKind: null, fileUrl: null };
 const peers = new Map();
@@ -338,9 +338,11 @@ function removeScreenTracks(p) {
   p.sentSrc = null;
 }
 function sourceHeight() {
-  if (L.screenKind === 'file') return $('#stage-video').videoHeight || 1080;
-  const t = L.screen && L.screen.getVideoTracks()[0];
-  return (t && t.getSettings().height) || 1080;
+  // widescreen films are often 1920x800: judge sharpness by width (16:9 equivalent), so they still count as 1080p
+  let w = 0, h = 0;
+  if (L.screenKind === 'file') { const v = $('#stage-video'); w = v.videoWidth; h = v.videoHeight; }
+  else { const t = L.screen && L.screen.getVideoTracks()[0]; const st = t && t.getSettings(); w = (st && st.width) || 0; h = (st && st.height) || 0; }
+  return Math.max(h, Math.round((w * 9) / 16)) || 1080;
 }
 async function applyQuality(p) {
   if (!L.screen) return;
@@ -396,12 +398,13 @@ async function startScreen() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30 }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      video: { frameRate: { ideal: 30 }, width: { ideal: 2560 }, height: { ideal: 1440 } },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
   } catch (e) { if (e.name !== 'NotAllowedError') toast('Could not start screen sharing.'); return; }
   const r = await call('share:start', { kind: 'screen' });
   if (!r.ok) { stream.getTracks().forEach((t) => t.stop()); return toast(r.error === 'busy' ? `${r.by || 'Someone'} is already sharing. Only one screen at a time.` : 'Could not start sharing.'); }
+  try { stream.getVideoTracks()[0].contentHint = 'motion'; } catch (_) { /* optional */ }
   beginSharing(stream, 'screen');
 }
 async function playFile(file) {
@@ -552,6 +555,7 @@ function renderControls() {
   $('#btn-quality').classList.toggle('hidden', !sharing);
   $('#quality-label').textContent = qLabel(S.quality);
   const viewing = !!S.sharer && S.sharer.id !== S.me;
+  $('#btn-end').classList.toggle('hidden', !isHost());
   $('#btn-vq').classList.toggle('hidden', !viewing);
   $('#vq-label').textContent = S.viewQ ? qLabel(S.viewQ) : 'Auto';
   $('#btn-chat').classList.toggle('on', !document.body.classList.contains('chat-off'));
@@ -685,26 +689,68 @@ function renderRequests() {
 }
 
 const dlg = $('#dialog'), dbox = $('#dialog-box');
-function closeDialog() { dlg.classList.add('hidden'); }
+function closeDialog() { dlg.classList.add('hidden'); dbox.className = 'dialog'; }
 dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(); });
 
 function leave() {
-  if (isHost() && S.members.size > 1) {
-    dbox.replaceChildren(el('h3', '', 'Pass the host role first'), el('p', '', 'Pick who runs the room after you leave.'));
-    const list = el('div', 'list');
-    S.members.forEach((m) => {
-      if (m.id === S.me) return;
-      const b = el('button', 'btn ghost'); b.type = 'button'; b.append(icon('crown'), el('span', '', m.name));
-      b.addEventListener('click', () => { socket.emit('host:transfer', { id: m.id }); setTimeout(doLeave, 150); });
-      list.appendChild(b);
-    });
-    const stay = el('button', 'btn ghost', 'Stay in the room'); stay.type = 'button'; stay.addEventListener('click', closeDialog);
-    dbox.append(list, stay);
-    dlg.classList.remove('hidden');
-  } else doLeave();
+  if (!isHost()) return doLeave();
+  dbox.replaceChildren(el('h3', '', 'Leaving, host?'), el('p', '', 'Ending the show closes the room for everyone. Or hand over the host role and leave.'));
+  const end = el('button', 'btn primary', 'End show for everyone'); end.type = 'button'; end.addEventListener('click', endShow);
+  const list = el('div', 'list');
+  S.members.forEach((m) => {
+    if (m.id === S.me) return;
+    const b = el('button', 'btn ghost'); b.type = 'button'; b.append(icon('crown'), el('span', '', `Hand over to ${m.name} and leave`));
+    b.addEventListener('click', () => { socket.emit('host:transfer', { id: m.id }); setTimeout(doLeave, 150); });
+    list.appendChild(b);
+  });
+  const stay = el('button', 'btn ghost', 'Stay in the room'); stay.type = 'button'; stay.addEventListener('click', closeDialog);
+  dbox.append(end, list, stay);
+  dlg.classList.remove('hidden');
 }
+function endShow() { socket.emit('host:end'); }
 function doLeave() { socket.emit('room:leave'); S.me = null; location.href = '/'; }
 $('#btn-leave').addEventListener('click', leave);
+$('#btn-end').addEventListener('click', () => {
+  dbox.replaceChildren(el('h3', '', 'End the show?'), el('p', '', 'The room closes for everyone. Use this when the movie is finished.'));
+  const yes = el('button', 'btn primary', 'End show'); yes.type = 'button'; yes.addEventListener('click', endShow);
+  const no = el('button', 'btn ghost', 'Keep watching'); no.type = 'button'; no.addEventListener('click', closeDialog);
+  dbox.append(yes, no);
+  dlg.classList.remove('hidden');
+});
+socket.on('room:ended', () => { closeDialog(); fatal('The show has ended', 'The host closed the room. Thanks for watching!', 'Back to start', '/'); });
+
+/* ============ help: how to allow camera, mic and screen ============ */
+const HELP = {
+  pc: [
+    ['Use Chrome or Edge', 'Open the invite link, type your name and wait for the host to let you in. Screen sharing and video files work best in Chrome or Edge.'],
+    ['Turn on your microphone', 'Click the mic button at the bottom. A box appears at the top left of the browser. Click Allow.', ['Use your microphone?', 'Allow while visiting the site', 'Block']],
+    ['Turn on your camera', 'Click the camera button. Click Allow in the same kind of box.', ['Use your camera?', 'Allow while visiting the site', 'Block']],
+    ['If you clicked Block by mistake', 'Click the icon on the left of the address bar (a lock or sliders), switch Microphone and Camera to Allow, then reload the page.'],
+    ['Share your screen', 'Click Share screen. Choose the Chrome Tab (best for movies), pick the tab, tick "Also share tab audio", then click Share.', ['Chrome Tab, then tick "Also share tab audio"', 'Share', 'Cancel']],
+    ['Sound check', 'Turn your volume up. Use headphones so your friends do not hear an echo. If nobody hears you, check that the mic button is not crossed out.'],
+  ],
+  phone: [
+    ['Use Chrome (Android) or Safari (iPhone)', 'Phones can watch, chat, and use camera and mic. Phones cannot share their screen.'],
+    ['Turn on your microphone', 'Tap the mic button. A box pops up. Tap While using the app (Android) or Allow (iPhone).', ['Allow to use your microphone?', 'While using the app', "Don't allow"]],
+    ['Turn on your camera', 'Tap the camera button and allow it the same way.', ['Allow to take pictures and record video?', 'While using the app', "Don't allow"]],
+    ['If you tapped Don\'t allow', 'Android: tap the icon left of the address bar, then Permissions, allow Camera and Microphone, and reload. iPhone: tap aA in the address bar, then Website Settings, set Camera and Microphone to Allow, and reload.'],
+    ['Watching the movie', 'Tap the video once to show the full screen and quality buttons. If the screen is blank, tap Tap to play. Turn the phone volume up, and turn the phone sideways for movie mode.'],
+  ],
+};
+function showHelp(tab = 'pc') {
+  dbox.className = 'dialog help';
+  const tabs = el('div', 'htabs');
+  [['pc', 'Laptop / PC'], ['phone', 'Mobile']].forEach(([k, label]) => { const b = el('button', 'btn ghost' + (k === tab ? ' on' : ''), label); b.type = 'button'; b.addEventListener('click', () => showHelp(k)); tabs.appendChild(b); });
+  const steps = HELP[tab].map(([t, d, m], i) => {
+    const st = el('div', 'hstep'); st.append(el('h4', '', `${i + 1}. ${t}`), el('p', '', d));
+    if (m) { const x = el('div', 'mock'); x.append(el('b', '', m[0]), el('span', 'ok', m[1]), el('span', '', m[2])); st.appendChild(x); }
+    return st;
+  });
+  const close = el('button', 'btn primary', 'Got it'); close.type = 'button'; close.addEventListener('click', closeDialog);
+  dbox.replaceChildren(el('h3', '', 'How to use it'), tabs, ...steps, close);
+  dlg.classList.remove('hidden');
+}
+$('#btn-help').addEventListener('click', () => showHelp('pc'));
 
 /* ============ invite + more menu ============ */
 async function shareInvite() {

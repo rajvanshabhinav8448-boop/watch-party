@@ -72,7 +72,7 @@ a { color: var(--cyan); }
   text-shadow: 0 0 2px #fff, 0 0 10px var(--gold), 0 0 24px var(--gold), 0 0 52px rgba(255, 180, 0, .65), 0 0 90px rgba(255, 180, 0, .3);
 }
 .ch { display: inline-block; animation: tube-on 1.7s steps(1, end) var(--d, .3s) both; }
-.ch.faulty { animation: tube-on 1.7s steps(1, end) var(--d, .3s) both, tube-fault 9s linear 5s infinite; }
+.ch.faulty { animation: tube-on 1.7s steps(1, end) var(--d, .3s) both; }
 @keyframes tube-on {
   0% { opacity: .1; } 9% { opacity: 1; } 15% { opacity: .18; } 23% { opacity: 1; }
   29% { opacity: .32; } 37%, 100% { opacity: 1; }
@@ -327,3 +327,24 @@ body.movie .stage { width: 100vw; height: 100vh; height: 100dvh; max-width: none
 @media (prefers-reduced-motion: reduce) {
   .ch, .bulbs::before, .bulbs::after, .pulse { animation: none !important; }
 }
+
+/* cinema-hall sign: blinks twice, rests, blinks twice again */
+.neon { animation: sign-blink 7s linear 3.5s infinite; }
+@keyframes sign-blink {
+  0%, 77.9% { opacity: 1; } 78%, 79.5% { opacity: .15; } 79.6%, 83% { opacity: 1; }
+  83.1%, 84.6% { opacity: .15; } 84.7%, 100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .neon { animation: none !important; } }
+
+/* help dialog */
+.dialog.help { max-height: 88dvh; overflow-y: auto; text-align: left; }
+.htabs { display: flex; gap: 8px; margin: 12px 0; }
+.htabs .btn { flex: 1; }
+.htabs .btn.on { background: var(--gold); color: #1a1030; }
+.hstep { margin: 14px 0; }
+.hstep h4 { margin: 0 0 4px; color: var(--gold); font-size: 16px; }
+.hstep p { margin: 0; font-size: 15px; opacity: .92; }
+.mock { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fff; color: #202124; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+.mock b { display: block; margin-bottom: 8px; }
+.mock span { display: inline-block; padding: 6px 10px; margin: 0 6px 4px 0; border-radius: 6px; font-weight: 600; background: #e8eaed; }
+.mock span.ok { background: #1a73e8; color: #fff; outline: 3px solid var(--gold); }
