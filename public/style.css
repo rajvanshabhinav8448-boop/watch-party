@@ -328,13 +328,11 @@ body.movie .stage { width: 100vw; height: 100vh; height: 100dvh; max-width: none
   .ch, .bulbs::before, .bulbs::after, .pulse { animation: none !important; }
 }
 
-/* cinema-hall sign: blinks twice, rests, blinks twice again */
-.neon { animation: sign-blink 7s linear 3.5s infinite; }
+/* old cinema-hall sign: blinks twice as soon as the page loads, then twice again every 5 seconds */
+.sign-board .neon, .neon { animation: sign-blink 5s linear .4s infinite !important; }
 @keyframes sign-blink {
-  0%, 77.9% { opacity: 1; } 78%, 79.5% { opacity: .15; } 79.6%, 83% { opacity: 1; }
-  83.1%, 84.6% { opacity: .15; } 84.7%, 100% { opacity: 1; }
+  0%, 5% { opacity: .1; } 5.1%, 9% { opacity: 1; } 9.1%, 14% { opacity: .1; } 14.1%, 100% { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .neon { animation: none !important; } }
 
 /* help dialog */
 .dialog.help { max-height: 88dvh; overflow-y: auto; text-align: left; }
