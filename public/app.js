@@ -750,7 +750,101 @@ function showHelp(tab = 'pc') {
   dbox.replaceChildren(el('h3', '', 'How to use it'), tabs, ...steps, close);
   dlg.classList.remove('hidden');
 }
-$('#btn-help').addEventListener('click', () => showHelp('pc'));
+/* ============ app menu (every screen) ============ */
+function goHome() {
+  if (S.me) {
+    if (isHost()) return leave();
+    dbox.replaceChildren(el('h3', '', 'Leave the room?'), el('p', '', 'The host will have to let you in again if you come back.'));
+    const yes = el('button', 'btn primary', 'Leave'); yes.type = 'button'; yes.addEventListener('click', doLeave);
+    const no = el('button', 'btn ghost', 'Stay'); no.type = 'button'; no.addEventListener('click', closeDialog);
+    dbox.append(yes, no); dlg.classList.remove('hidden');
+    return;
+  }
+  if (document.body.dataset.view === 'wait') socket.emit('join:cancel');
+  location.href = '/';
+}
+function openAppMenu(e) {
+  e.stopPropagation();
+  openMenu(e.currentTarget, [
+    { icon: 'house', label: S.me ? 'Home (leave the room)' : (inviteCode ? 'Home / join with a code' : 'Home'), run: goHome },
+    { icon: 'circle-help', label: 'How to allow camera, mic and screen', run: () => showHelp('pc') },
+    { icon: 'clapperboard', label: "Set tonight's movie (owner)", run: openShowForm },
+    { icon: 'crown', label: 'Made by Abhinav Singh', run: () => {} },
+  ]);
+}
+$('#btn-menu').addEventListener('click', openAppMenu);
+$('#btn-menu-room').addEventListener('click', openAppMenu);
+
+/* ============ "Now showing" poster ============ */
+let showInfo = null;
+async function loadShow() {
+  try { const r = await fetch('/api/show'); showInfo = (await r.json()).show; } catch (_) { return; }
+  renderShowcase();
+}
+function renderShowcase() {
+  const box = $('#showcase');
+  if (!showInfo || Date.now() > showInfo.at + 4 * 3600000) { box.classList.add('hidden'); return; }
+  const dayDiff = Math.round((new Date(new Date(showInfo.at).toDateString()) - new Date(new Date().toDateString())) / 86400000);
+  const day = dayDiff === 0 ? 'Today' : dayDiff === 1 ? 'Tomorrow' : new Date(showInfo.at).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+  const kids = [el('div', 'marq', 'Now showing')];
+  if (showInfo.poster) {
+    const fr = el('div', 'poster'); const img = el('img'); img.src = showInfo.poster; img.alt = showInfo.title + ' poster'; fr.appendChild(img);
+    kids.push(el('div', 'bulbline'), fr, el('div', 'bulbline'));
+  }
+  kids.push(el('h2', 'mt', showInfo.title), el('p', 'when', `${day} · ${hhmm(showInfo.at)}`), el('p', 'count', ''));
+  box.replaceChildren(...kids);
+  box.classList.remove('hidden');
+  tickCount();
+}
+function tickCount() {
+  const c = $('#showcase .count');
+  if (!c || !showInfo) return;
+  const ms = showInfo.at - Date.now();
+  if (ms <= 0) { c.textContent = 'Showing now. Create a room and press play!'; return; }
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  c.textContent = 'Starts in ' + (d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`);
+}
+async function resizePoster(file) {
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const k = Math.min(1, 600 / img.width, 900 / img.height);
+  const c = el('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+function openShowForm() {
+  dbox.className = 'dialog show-form';
+  const field = (label, input) => { const w = el('div'); w.append(el('label', '', label), input); return w; };
+  const pin = el('input'); pin.type = 'password'; pin.placeholder = 'Owner PIN'; pin.autocomplete = 'off';
+  const title = el('input'); title.type = 'text'; title.maxLength = 60; title.placeholder = 'Movie name'; title.value = showInfo ? showInfo.title : '';
+  const when = el('input'); when.type = 'datetime-local';
+  const d = new Date(showInfo ? showInfo.at : Date.now()); if (!showInfo) d.setHours(18, 0, 0, 0);
+  when.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const file = el('input'); file.type = 'file'; file.accept = 'image/*';
+  const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  const send = async (payload) => {
+    let r, j = {};
+    try { r = await fetch('/api/show', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); j = await r.json().catch(() => ({})); }
+    catch (_) { return toast('Could not reach the server'); }
+    if (!r.ok) return toast(j.error || 'Could not save');
+    toast(payload.clear ? 'Movie removed' : 'Movie saved');
+    closeDialog(); loadShow();
+  };
+  const save = async () => {
+    if (!title.value.trim() || !when.value) return toast('Add a movie name and a time');
+    const body = { pin: pin.value, title: title.value, at: new Date(when.value).getTime() };
+    try { if (file.files[0]) body.poster = await resizePoster(file.files[0]); } catch (_) { return toast('Could not read that picture'); }
+    send(body);
+  };
+  dbox.replaceChildren(el('h3', '', "Tonight's movie"), el('p', '', 'Only the owner can change this. Enter your PIN.'),
+    field('PIN', pin), field('Movie name', title), field('Starts at (your local time)', when), field('Poster picture', file),
+    btn('btn primary', 'Save movie', save), btn('btn ghost', 'Remove movie', () => send({ pin: pin.value, clear: true })), btn('btn ghost', 'Cancel', closeDialog));
+  dlg.classList.remove('hidden');
+}
+loadShow();
+setInterval(loadShow, 60000);
+setInterval(tickCount, 1000);
 
 /* ============ invite + more menu ============ */
 async function shareInvite() {

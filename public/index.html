@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body data-view="home">
+<button type="button" id="btn-menu" class="menu-fab" aria-label="Menu"><span data-icon="menu"></span></button>
 
 <template id="tpl-sign">
   <div class="sign-board">
@@ -42,8 +43,10 @@
     </div>
     <button type="button" id="btn-join-invite" class="btn primary hidden">Ask to join</button>
     <p class="fine">Up to 4 people per room. The host lets everyone in.</p>
-    <button type="button" id="btn-help" class="btn ghost">How to allow camera, mic and screen</button>
   </form>
+
+  <section id="showcase" class="showcase hidden" aria-label="Now showing"></section>
+  <p class="credit">Made by <b>Abhinav Singh</b></p>
 </main>
 
 <!-- WAITING -->
@@ -72,6 +75,7 @@
   <header class="topbar">
     <div class="logo" aria-label="Assi tussi, mera naam Jassi"><span>Assi tussi,</span> <span>mera naam Jassi</span></div>
     <div class="top-right">
+      <button type="button" id="btn-menu-room" class="chip" aria-label="Menu"><span data-icon="menu"></span></button>
       <button type="button" id="btn-copy" class="chip" title="Copy invite link"><span data-icon="link"></span><span id="room-code" class="code"></span><span class="chip-sub">Copy link</span></button>
       <span class="chip static" id="count">1 of 4</span>
     </div>

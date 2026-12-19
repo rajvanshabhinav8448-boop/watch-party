@@ -347,3 +347,28 @@ body.movie .stage { width: 100vw; height: 100vh; height: 100dvh; max-width: none
 .mock b { display: block; margin-bottom: 8px; }
 .mock span { display: inline-block; padding: 6px 10px; margin: 0 6px 4px 0; border-radius: 6px; font-weight: 600; background: #e8eaed; }
 .mock span.ok { background: #1a73e8; color: #fff; outline: 3px solid var(--gold); }
+
+/* app menu button + credit */
+.menu-fab { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px; z-index: 40; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line2); background: var(--ink2); color: var(--cream); display: grid; place-items: center; cursor: pointer; }
+.menu-fab .ic { width: 22px; height: 22px; }
+body[data-view="room"] .menu-fab { display: none; }
+.credit { margin: 26px 0 6px; text-align: center; font-size: 14px; color: var(--muted); }
+.credit b { color: var(--gold); }
+
+/* theatre "Now showing" poster */
+.showcase { width: min(560px, 100%); margin-top: 22px; text-align: center; }
+.showcase .marq { display: inline-block; padding: 9px 24px; border-radius: 6px; background: #3a0b1c; border: 2px solid var(--gold); color: var(--gold); font: 400 clamp(20px, 5vw, 30px)/1 var(--display); letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 0 24px rgba(255, 180, 0, .35); }
+.showcase .bulbline { height: 12px; margin: 14px auto 0; width: min(300px, 80vw); background: radial-gradient(circle, var(--gold) 3px, transparent 4px) 0 50% / 22px 12px repeat-x; animation: bulbs 1.2s steps(1) infinite; }
+.showcase .bulbline + .poster + .bulbline { margin-top: 12px; animation-delay: .6s; }
+@keyframes bulbs { 50% { opacity: .3; } }
+.showcase .poster { margin: 14px auto 0; width: min(280px, 74vw); aspect-ratio: 2 / 3; padding: 6px; background: #14091f; border: 4px solid var(--gold); border-radius: 6px; box-shadow: 0 0 0 2px #3a0b1c, 0 0 44px var(--pink-glow), 0 18px 50px rgba(0, 0, 0, .6); }
+.showcase .poster img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 2px; }
+.showcase .mt { margin: 18px 0 6px; font: 400 clamp(26px, 6vw, 40px)/1.05 var(--display); text-transform: uppercase; color: #FFE59A; text-shadow: 0 0 14px rgba(255, 180, 0, .55); }
+.showcase .when { margin: 0; font-size: 18px; font-weight: 600; }
+.showcase .count { margin: 6px 0 0; font-size: 16px; color: var(--pink); font-weight: 600; }
+
+/* owner form */
+.dialog.show-form { text-align: left; }
+.show-form label { display: block; margin: 12px 0 4px; font-size: 14px; color: var(--muted); }
+.show-form input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--ink3); color: inherit; font: 500 16px var(--ui); }
+.show-form .btn { width: 100%; margin-top: 10px; }
