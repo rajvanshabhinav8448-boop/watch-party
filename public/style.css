@@ -328,10 +328,11 @@ body.movie .stage { width: 100vw; height: 100vh; height: 100dvh; max-width: none
   .ch, .bulbs::before, .bulbs::after, .pulse { animation: none !important; }
 }
 
-/* old cinema-hall sign: blinks twice as soon as the page loads, then twice again every 5 seconds */
-.sign-board .neon, .neon { animation: sign-blink 5s linear .4s infinite !important; }
+/* cinema-hall sign: the original quick double blink, repeated every 5 seconds */
+.sign-board .neon, .neon { animation: sign-blink 5s linear 1.6s infinite !important; }
 @keyframes sign-blink {
-  0%, 5% { opacity: .1; } 5.1%, 9% { opacity: 1; } 9.1%, 14% { opacity: .1; } 14.1%, 100% { opacity: 1; }
+  0%, 7.9% { opacity: 1; } 8%, 10% { opacity: .15; } 10.1%, 14.8% { opacity: 1; }
+  14.9%, 16.9% { opacity: .15; } 17%, 100% { opacity: 1; }
 }
 
 /* help dialog */
